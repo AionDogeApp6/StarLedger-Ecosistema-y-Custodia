@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StarLedger — Ecosistema y Custodia</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg:#07090f; --card:#101522; --card-2:#161d2f; --border:#232f4b;
+      --text:#f3f6ff; --muted:#8ea0c6; --gold:#f5b942; --gold-glow:rgba(245,185,66,0.25);
+      --green:#1fd18b; --red:#ff5468; --blue:#4c9aff;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { background:radial-gradient(circle at top,#121a30 0%,var(--bg) 60%); color:var(--text); min-height:100vh; padding-bottom:88px; }
+    header { position:sticky; top:0; z-index:40; background:rgba(7,9,15,0.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand svg { width:32px; height:32px; }
+    .brand h1 { font-size:1rem; color:var(--gold); }
+    .brand span { display:block; font-size:0.69rem; color:var(--muted); }
+    .mode-pill { font-size:0.68rem; font-weight:700; padding:4px 10px; border-radius:99px; border:1px solid var(--gold); color:var(--gold); background:rgba(245,185,66,0.1); }
+    .container { max-width:980px; margin:0 auto; padding:14px; }
+    .hidden { display:none !important; }
+    .card { background:linear-gradient(180deg,var(--card-2),var(--card)); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,0.35); }
+    .card h2 { font-size:1.04rem; margin-bottom:10px; color:var(--gold); }
+    .card h3 { font-size:0.9rem; margin-bottom:6px; }
+    label { display:block; font-size:0.78rem; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; background:#090d16; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:11px 12px; font-size:0.94rem; outline:none; }
+    input:focus, select:focus { border-color:var(--gold); box-shadow:0 0 0 3px var(--gold-glow); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; border:none; border-radius:10px; padding:12px; font-size:0.92rem; font-weight:700; cursor:pointer; margin-top:10px; }
+    .btn-gold { background:linear-gradient(135deg,#f5b942,#d98d16); color:#111; }
+    .btn-blue { background:linear-gradient(135deg,#4c9aff,#2b6cb0); color:#fff; }
+    .btn-green { background:linear-gradient(135deg,#1fd18b,#0e9f6e); color:#051b12; }
+    .btn-red { background:rgba(255,84,104,0.16); color:var(--red); border:1px solid var(--red); }
+    .btn-ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    .btn-sm { padding:7px 10px; font-size:0.78rem; margin-top:0; width:auto; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    @media (max-width:600px) { .row { grid-template-columns:1fr; } }
+    .balance-hero { text-align:center; padding:20px 14px; background:radial-gradient(circle at top,rgba(245,185,66,0.16),transparent 70%),var(--card); border:1px solid rgba(245,185,66,0.35); }
+    .balance-hero .total { font-size:2.1rem; font-weight:800; color:var(--gold); margin:4px 0; }
+    .coins-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; }
+    .coin-card { background:#0b101b; border:1px solid var(--border); border-radius:14px; padding:12px; text-align:center; cursor:pointer; }
+    .coin-card .qty { font-size:1.15rem; font-weight:800; color:var(--gold); }
+    .list-item { background:#0a0e18; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:8px; font-size:0.83rem; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .hash-text { font-family:monospace; font-size:0.69rem; color:#7ce8ff; word-break:break-all; background:#05080f; padding:6px 8px; border-radius:8px; margin-top:6px; }
+    .badge { font-size:0.69rem; font-weight:700; padding:2px 8px; border-radius:99px; }
+    .b-ok { background:rgba(31,209,139,0.16); color:var(--green); }
+    .b-wait { background:rgba(245,185,66,0.16); color:var(--gold); }
+    .b-err { background:rgba(255,84,104,0.16); color:var(--red); }
+    .bio-box { background:#090d16; border:1px dashed var(--border); border-radius:12px; padding:12px; margin-top:10px; }
+    .pay-box { background:#09101d; border:1px solid rgba(76,154,255,0.4); border-radius:12px; padding:10px 12px; font-size:0.8rem; color:var(--muted); margin-bottom:10px; }
+    nav.bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:50; background:rgba(7,9,15,0.96); border-top:1px solid var(--border); display:flex; justify-content:space-around; padding:8px 4px; }
+    nav.bottom-nav button { background:none; border:none; color:var(--muted); font-size:0.7rem; padding:4px 8px; border-radius:10px; cursor:pointer; }
+    nav.bottom-nav button.active { color:var(--gold); background:rgba(245,185,66,0.1); }
+    #toast { position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#141c2e; border:1px solid var(--gold); color:var(--text); padding:10px 16px; border-radius:12px; font-size:0.84rem; z-index:130; max-width:92vw; text-align:center; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:110; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .modal { background:var(--card-2); border:1px solid var(--gold); border-radius:16px; max-width:460px; width:100%; max-height:88vh; overflow-y:auto; padding:18px; }
+    .thumb { width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="46" fill="#0d1322" stroke="#f5b942" stroke-width="4"/>
+      <path d="M58 20 A30 30 0 1 0 58 80 A23 23 0 1 1 58 20 Z" fill="#f5b942"/>
+      <polygon points="58,36 62,46 73,46 64,53 67,63 58,57 49,63 52,53 43,46 54,46" fill="#fff7d6"/>
+    </svg>
+    <div><h1>STARLEDGER</h1><span>star.aiondoge@gmail.com</span></div>
+  </div>
+  <div id="modeBadge" class="mode-pill">DEMO + BIO</div>
+</header>
+
+<div id="toast" class="hidden"></div>
+
+<main id="authScreen" class="container">
+  <div class="card" style="max-width:490px; margin:16px auto;">
+    <h2 style="text-align:center;">Acceso a StarLedger</h2>
+    <div class="row">
+      <button class="btn btn-gold btn-sm" style="width:100%;" onclick="toggleAuthTab('login')">Iniciar Sesión</button>
+      <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="toggleAuthTab('register')">Crear Cuenta</button>
+    </div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <label>Correo electrónico</label><input type="email" id="loginEmail" required />
+      <label>Contraseña</label><input type="password" id="loginPass" required />
+      <button type="submit" class="btn btn-gold">Entrar</button>
+      <button type="button" class="btn btn-ghost" onclick="toggleAuthTab('recover')">Recuperar contraseña</button>
+    </form>
+
+    <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+      <div class="row">
+        <div><label>Nombre</label><input type="text" id="regNombre" required /></div>
+        <div><label>Apellido</label><input type="text" id="regApellido" required /></div>
+      </div>
+      <label>Seudónimo (opcional)</label><input type="text" id="regAlias" />
+      <label>Teléfono</label><input type="tel" id="regPhone" required />
+      <label>Correo electrónico</label><input type="email" id="regEmail" required />
+      <label>Contraseña</label><input type="password" id="regPass" minlength="6" required />
+
+      <div class="bio-box">
+        <h3>Biometría y Señal de Vida (Pruebas HTML)</h3>
+        <video id="livenessVideo" autoplay playsinline muted class="hidden" style="width:100%; max-height:190px; border-radius:10px; background:#05080f;"></video>
+        <canvas id="livenessCanvas" class="hidden"></canvas>
+        <div id="bioRegStatus" style="font-size:0.78rem; color:var(--muted); margin:6px 0;">Señal de vida: pendiente · Huella: pendiente</div>
+        <div class="row">
+          <button type="button" class="btn btn-blue btn-sm" style="width:100%;" onclick="startLivenessCheck()">1. Señal de Vida</button>
+          <button type="button" class="btn btn-gold btn-sm" style="width:100%;" onclick="enrollBiometrics()">2. Registrar Huella</button>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:8px; cursor:pointer;">
+          <input type="checkbox" id="allowDemoBioFallback" checked style="width:auto;" />
+          <span>Permitir simulación local si no hay cámara/WebAuthn</span>
+        </label>
+      </div>
+      <button type="submit" class="btn btn-green">Crear Cuenta StarLedger</button>
+    </form>
+
+    <form id="recoverForm" class="hidden" onsubmit="handleRecover(event)">
+      <label>Correo registrado (Firebase) o teléfono (código de respaldo)</label>
+      <input type="text" id="recInput" required />
+      <div id="recCodeBox" style="font-size:0.8rem; color:var(--gold); margin-top:6px;"></div>
+      <button type="submit" class="btn btn-blue">Enviar / Generar Recuperación</button>
+      <button type="button" class="btn btn-ghost" onclick="toggleAuthTab('login')">Volver</button>
+    </form>
+  </div>
+</main>
+
+<main id="appScreen" class="container hidden">
+  <section id="tab-wallet">
+    <div class="card balance-hero">
+      <div style="font-size:0.78rem; color:var(--muted);">VALOR TOTAL ESTIMADO</div>
+      <div class="total" id="totalBs">0.00 Bs</div>
+      <div id="userGreeting" style="color:var(--green); font-size:0.84rem;"></div>
+    </div>
+    <div class="card"><h2>Tus Monedas Star (Toca para Hash e Historial)</h2><div class="coins-grid" id="coinsGrid"></div></div>
+    <div class="card"><h2>Historial de Movimientos</h2><div id="txHistory"></div></div>
+  </section>
+
+  <section id="tab-p2p" class="hidden">
+    <div class="card">
+      <h2>Transferencia P2P (Requiere Biometría)</h2>
+      <form onsubmit="handleTransfer(event)">
+        <label>Destinatario (correo, teléfono o seudónimo)</label><input type="text" id="p2pTo" required />
+        <div class="row">
+          <div><label>Moneda</label><select id="p2pCoin"><option value="BRZ">Star Bronce</option><option value="PLT">Star Plata</option><option value="ORO">Star Oro</option><option value="DMD">Star Diamante</option><option value="PTM">Star Platinum</option></select></div>
+          <div><label>Cantidad</label><input type="number" id="p2pQty" min="1" step="1" value="1" required /></div>
+        </div>
+        <label>Nota</label><input type="text" id="p2pNote" />
+        <button type="submit" class="btn btn-gold">Aprobar con Huella y Enviar</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Swap / Intercambio entre Minerales</h2>
+      <div class="row">
+        <div><label>De</label><select id="swapFrom"><option value="BRZ">BRZ</option><option value="PLT">PLT</option><option value="ORO">ORO</option><option value="DMD">DMD</option><option value="PTM">PTM</option></select></div>
+        <div><label>A</label><select id="swapTo"><option value="ORO">ORO</option><option value="BRZ">BRZ</option><option value="PLT">PLT</option><option value="DMD">DMD</option><option value="PTM">PTM</option></select></div>
+      </div>
+      <label>Cantidad a convertir</label><input type="number" id="swapQty" min="1" step="1" value="10" />
+      <div id="swapPreview" style="font-size:0.8rem; color:var(--gold); margin-top:6px;"></div>
+      <button type="button" class="btn btn-blue" onclick="handleSwap()">Ejecutar Swap</button>
+    </div>
+
+    <div class="card">
+      <h2>Conector StarLedgerPay (Juegos)</h2>
+      <div class="row">
+        <button class="btn btn-blue" onclick="StarLedgerPay.demoBet('Ludo23','BRZ',1)">Entrada Ludo23 (1 BRZ)</button>
+        <button class="btn btn-green" onclick="StarLedgerPay.demoWin('Bingo Web','BRZ',2)">Premio Bingo (2 BRZ)</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-ocr" class="hidden">
+    <div class="card">
+      <h2>Compra Directa / OCR Bancario</h2>
+      <div class="pay-box">
+        Destino oficial: <strong>star.aiondoge@gmail.com</strong> · Revisa que el monto coincida con el valor estimado en Bs.
+      </div>
+      <div class="row">
+        <div><label>Moneda</label><select id="ocrCoin" onchange="updateOcrExpected()"><option value="BRZ">Star Bronce</option><option value="PLT">Star Plata</option><option value="ORO">Star Oro</option><option value="DMD">Star Diamante</option><option value="PTM">Star Platinum</option></select></div>
+        <div><label>Cantidad</label><input type="number" id="ocrQty" min="1" step="1" value="1" oninput="updateOcrExpected()" /></div>
+      </div>
+      <div id="ocrExpected" style="font-size:0.8rem; color:var(--green); margin-top:6px;"></div>
+      <label>Captura bancaria</label><input type="file" id="ocrFile" accept="image/*" onchange="runOCR(event)" />
+      <canvas id="ocrCanvasPreview" class="hidden"></canvas>
+      <div id="ocrStatus" style="font-size:0.8rem; color:var(--gold); margin-top:6px;"></div>
+      <form onsubmit="submitOcrRequest(event)">
+        <div class="row">
+          <div><label>Referencia</label><input type="text" id="ocrRef" required /></div>
+          <div><label>Monto Bs</label><input type="number" step="0.01" id="ocrAmount" required /></div>
+        </div>
+        <button type="submit" class="btn btn-gold">Enviar a Verificación</button>
+      </form>
+    </div>
+    <div class="card"><h2>Mis Solicitudes OCR</h2><div id="myOcrList"></div></div>
+  </section>
+
+  <section id="tab-admin" class="hidden">
+    <div class="card"><h2>Tesorería StarLedger (21M por mineral)</h2><div id="treasuryStats"></div></div>
+    <div class="card"><h2>Tasas en Bs</h2><div id="ratesEditor"></div><button class="btn btn-gold" onclick="saveRates()">Guardar Tasas</button></div>
+    <div class="card">
+      <h2>Emitir / Regalar Monedas</h2>
+      <form onsubmit="adminMint(event)">
+        <label>Correo destino</label><input type="email" id="mintTo" required />
+        <div class="row">
+          <div><label>Mineral</label><select id="mintCoin"><option value="BRZ">BRZ</option><option value="PLT">PLT</option><option value="ORO">ORO</option><option value="DMD">DMD</option><option value="PTM">PTM</option></select></div>
+          <div><label>Cantidad</label><input type="number" id="mintQty" min="1" max="10000" step="1" value="1" required /></div>
+        </div>
+        <button type="submit" class="btn btn-green">Emitir con Hash Único</button>
+      </form>
+    </div>
+    <div class="card"><h2>Cola OCR</h2><div id="adminOcrQueue"></div></div>
+  </section>
+
+  <section id="tab-profile" class="hidden">
+    <div class="card">
+      <h2>Perfil y Biometría</h2>
+      <div id="profileDetails" style="line-height:1.7; font-size:0.9rem;"></div>
+      <button class="btn btn-blue" onclick="reEnrollBiometrics()">Actualizar Huella en este Dispositivo</button>
+      <button class="btn btn-red" onclick="handleLogout()">Cerrar Sesión</button>
+    </div>
+  </section>
+</main>
+
+<div id="coinModal" class="modal-bg hidden" onclick="if(event.target===this) closeCoinModal()">
+  <div class="modal">
+    <h2 id="modalCoinTitle"></h2>
+    <div id="modalCoinSvg" style="text-align:center;"></div>
+    <div id="modalCoinUnits" style="max-height:260px; overflow-y:auto;"></div>
+    <button class="btn btn-ghost" onclick="closeCoinModal()">Cerrar</button>
+  </div>
+</div>
+
+<div id="bioApproveModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2>Aprobación Biométrica P2P</h2>
+    <p id="bioApproveSummary" style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;"></p>
+    <div id="bioDemoCodeWrap" class="hidden">
+      <label>Código de prueba en pantalla (simulación sin WebAuthn)</label>
+      <input type="text" id="bioDemoCodeInput" placeholder="Escribe el código mostrado" />
+    </div>
+    <button id="bioApproveConfirmBtn" class="btn btn-green">Verificar Huella y Autorizar</button>
+    <button id="bioApproveCancelBtn" class="btn btn-ghost">Cancelar</button>
+  </div>
+</div>
+
+<nav id="bottomNav" class="bottom-nav hidden">
+  <button class="active" onclick="switchTab('wallet',this)">💎 Billetera</button>
+  <button onclick="switchTab('p2p',this)">🔁 P2P/Swap</button>
+  <button onclick="switchTab('ocr',this)">📷 OCR</button>
+  <button id="navAdminBtn" class="hidden" onclick="switchTab('admin',this)">👑 Admin</button>
+  <button onclick="switchTab('profile',this)">👤 Perfil</button>
+</nav>
+
+<script>
+const FIREBASE_CONFIG = { apiKey:"", authDomain:"", databaseURL:"", projectId:"", storageBucket:"", messagingSenderId:"", appId:"" };
+const ADMIN_EMAIL = "star.aiondoge@gmail.com";
+const MAX_SUPPLY = 21000000;
+const HIGH_VALUE_LIVENESS_BS = 5000;
+const COIN_META = {
+  BRZ:{code:"BRZ",name:"Star Bronce",baseRate:10,color:"#cd7f32",glow:"#ffae5c"},
+  PLT:{code:"PLT",name:"Star Plata",baseRate:50,color:"#b8c4d9",glow:"#eef4ff"},
+  ORO:{code:"ORO",name:"Star Oro",baseRate:100,color:"#f5b942",glow:"#fff099"},
+  DMD:{code:"DMD",name:"Star Diamante",baseRate:500,color:"#32d5f5",glow:"#c2f9ff"},
+  PTM:{code:"PTM",name:"Star Platinum",baseRate:1000,color:"#e5e4e2",glow:"#ffffff"}
+};
+const DB_KEY = "starledger_v1_db";
+const SESSION_KEY = "starledger_v1_session";
+const FB_ROOT = "starledger_v1";
+let useFirebase=false, fbAuth=null, fbDb=null, currentUser=null, lastOcrThumb="";
+
+function escapeHtml(s="") {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+try {
+  if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL && window.firebase) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth=firebase.auth(); fbDb=firebase.database(); useFirebase=true;
+    document.getElementById("modeBadge").textContent="FIREBASE LIVE";
+    fbDb.ref(FB_ROOT).on("value", snap => {
+      const remote = snap.val();
+      if (remote && remote.rates) { localStorage.setItem(DB_KEY, JSON.stringify(remote)); if (currentUser) renderAll(); }
+    });
+  }
+} catch (_) {}
+
+function loadLocalDB() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) return JSON.parse(raw);
+  const init = { rates:{BRZ:10,PLT:50,ORO:100,DMD:500,PTM:1000}, minted:{BRZ:0,PLT:0,ORO:0,DMD:0,PTM:0}, users:{}, coins:{}, locks:{}, txs:[], ocr:[], usedRefs:{}, recoveryCodes:{} };
+  saveLocalDB(init); return init;
+}
+function saveLocalDB(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  if (useFirebase && fbDb) fbDb.ref(FB_ROOT).set(db).catch(()=>{});
+}
+async function sha256(txt) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function toast(msg, isErr=false) {
+  const t = document.getElementById("toast");
+  t.textContent=msg; t.style.borderColor=isErr?"var(--red)":"var(--gold)";
+  t.classList.remove("hidden"); clearTimeout(toast._tm); toast._tm=setTimeout(()=>t.classList.add("hidden"),3500);
+}
+
+const BioSecurity = {
+  livenessProof:null, pendingCredential:null,
+  toB64Url(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); },
+  fromB64Url(str){ const b64=str.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-(str.length%4))%4); return Uint8Array.from(atob(b64),c=>c.charCodeAt(0)); },
+  async captureLiveness(videoEl, canvasEl, allowDemo=true) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (!allowDemo) throw new Error("Cámara no disponible.");
+      return { verified:true, mode:"demo_fallback", proofHash:await sha256("STARLEDGER_LIVE_"+Date.now()), verifiedAt:Date.now() };
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{facingMode:"user"}, audio:false });
+    try {
+      videoEl.srcObject=stream; videoEl.classList.remove("hidden");
+      await new Promise(r=>setTimeout(r,900));
+      canvasEl.width=videoEl.videoWidth||320; canvasEl.height=videoEl.videoHeight||240;
+      const ctx=canvasEl.getContext("2d");
+      ctx.drawImage(videoEl,0,0,canvasEl.width,canvasEl.height);
+      const a=canvasEl.toDataURL("image/jpeg",0.45).length;
+      await new Promise(r=>setTimeout(r,1000));
+      ctx.drawImage(videoEl,0,0,canvasEl.width,canvasEl.height);
+      const b=canvasEl.toDataURL("image/jpeg",0.45).length;
+      return { verified:true, mode:"camera_dual_frame", proofHash:await sha256(`${a}|${b}|${Date.now()}`), verifiedAt:Date.now() };
+    } finally {
+      stream.getTracks().forEach(t=>t.stop()); videoEl.classList.add("hidden");
+    }
+  },
+  async registerFingerprint(email, allowDemo=true) {
+    if (window.PublicKeyCredential && window.isSecureContext) {
+      const cred = await navigator.credentials.create({
+        publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(32)), rp:{name:"StarLedger"}, user:{id:new TextEncoder().encode(email),name:email,displayName:email}, pubKeyCredParams:[{alg:-7,type:"public-key"},{alg:-257,type:"public-key"}], authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"}, timeout:60000 }
+      });
+      return { mode:"webauthn", credentialId:this.toB64Url(cred.rawId), enrolledAt:Date.now() };
+    }
+    if (!allowDemo) throw new Error("WebAuthn requiere HTTPS o localhost.");
+    return { mode:"demo_fallback", credentialId:"SL-BIO-"+(await sha256(email+Date.now())).slice(0,16), enrolledAt:Date.now() };
+  },
+  async verifyForP2P(bioRecord, summaryText) {
+    if (!bioRecord?.credentialId) throw new Error("Cuenta sin biometría registrada.");
+    const isWebAuthn = bioRecord.mode === "webauthn" && window.PublicKeyCredential && window.isSecureContext;
+    const demoCode = String(Math.floor(1000 + Math.random()*9000));
+    const ok = await new Promise(resolve => {
+      const modal=document.getElementById("bioApproveModal");
+      const wrap=document.getElementById("bioDemoCodeWrap");
+      const inp=document.getElementById("bioDemoCodeInput");
+      document.getElementById("bioApproveSummary").textContent = isWebAuthn ? summaryText : `${summaryText} · Código prueba: ${demoCode}`;
+      wrap.classList.toggle("hidden", isWebAuthn); inp.value="";
+      modal.classList.remove("hidden");
+      const okBtn=document.getElementById("bioApproveConfirmBtn"), noBtn=document.getElementById("bioApproveCancelBtn");
+      const done=v=>{ modal.classList.add("hidden"); okBtn.onclick=null; noBtn.onclick=null; resolve(v); };
+      noBtn.onclick=()=>done(false);
+      okBtn.onclick=async()=>{
+        try {
+          if (isWebAuthn) {
+            await navigator.credentials.get({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(32)), allowCredentials:[{id:this.fromB64Url(bioRecord.credentialId),type:"public-key"}], userVerification:"required", timeout:60000 } });
+            done(true);
+          } else {
+            if (inp.value.trim() !== demoCode) return toast("Código de prueba incorrecto", true);
+            done(true);
+          }
+        } catch(_) { done(false); }
+      };
+    });
+    if (!ok) throw new Error("Biometría cancelada o rechazada.");
+    return { verified:true, mode:isWebAuthn?"webauthn":"demo_code", verifiedAt:Date.now() };
+  }
+};
+
+async function startLivenessCheck() {
+  try {
+    const allowDemo = document.getElementById("allowDemoBioFallback").checked;
+    document.getElementById("bioRegStatus").textContent = "Capturando señal de vida...";
+    BioSecurity.livenessProof = await BioSecurity.captureLiveness(document.getElementById("livenessVideo"), document.getElementById("livenessCanvas"), allowDemo);
+    document.getElementById("bioRegStatus").textContent = `Señal de vida OK (${BioSecurity.livenessProof.mode}) · Huella: ${BioSecurity.pendingCredential?"OK":"pendiente"}`;
+    toast("Señal de vida verificada");
+  } catch (e) { toast(e.message, true); }
+}
+async function enrollBiometrics() {
+  const email = document.getElementById("regEmail").value.trim().toLowerCase();
+  if (!email) return toast("Ingresa tu correo primero", true);
+  try {
+    const allowDemo = document.getElementById("allowDemoBioFallback").checked;
+    BioSecurity.pendingCredential = await BioSecurity.registerFingerprint(email, allowDemo);
+    document.getElementById("bioRegStatus").textContent = `Señal de vida: ${BioSecurity.livenessProof?"OK":"pendiente"} · Huella OK (${BioSecurity.pendingCredential.mode})`;
+    toast("Huella vinculada");
+  } catch (e) { toast(e.message, true); }
+}
+async function reEnrollBiometrics() {
+  try {
+    const db=loadLocalDB(); db.users[currentUser].biometrics=await BioSecurity.registerFingerprint(currentUser,true);
+    saveLocalDB(db); toast("Huella actualizada"); renderAll();
+  } catch (e) { toast(e.message, true); }
+}
+
+function toggleAuthTab(tab){ ["loginForm","registerForm","recoverForm"].forEach(id=>document.getElementById(id).classList.add("hidden")); document.getElementById(tab+"Form").classList.remove("hidden"); }
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const allowDemo = document.getElementById("allowDemoBioFallback").checked;
+  const email = document.getElementById("regEmail").value.trim().toLowerCase();
+  if (!BioSecurity.livenessProof?.verified || !BioSecurity.pendingCredential?.credentialId) {
+    if (!allowDemo) return toast("Completa señal de vida y huella", true);
+    BioSecurity.livenessProof = { verified:true, mode:"auto_demo", proofHash:await sha256(email+Date.now()), verifiedAt:Date.now() };
+    BioSecurity.pendingCredential = { mode:"demo_fallback", credentialId:"SL-BIO-"+(await sha256(email)).slice(0,12), enrolledAt:Date.now() };
+  }
+  const db=loadLocalDB();
+  if (db.users[email]) return toast("Correo ya registrado", true);
+  if (useFirebase && fbAuth) { try{ await fbAuth.createUserWithEmailAndPassword(email, document.getElementById("regPass").value); }catch(err){ return toast(err.message, true); } }
+  db.users[email] = {
+    nombre:document.getElementById("regNombre").value.trim(),
+    apellido:document.getElementById("regApellido").value.trim(),
+    alias:document.getElementById("regAlias").value.trim(),
+    phone:document.getElementById("regPhone").value.trim(),
+    email, passHash:await sha256(document.getElementById("regPass").value),
+    liveness:BioSecurity.livenessProof, biometrics:BioSecurity.pendingCredential
+  };
+  saveLocalDB(db);
+  if (email !== ADMIN_EMAIL) await mintCoins(email,"BRZ",2,"Bono bienvenida StarLedger");
+  BioSecurity.livenessProof=null; BioSecurity.pendingCredential=null;
+  loginSuccess(email); toast("Cuenta StarLedger creada");
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email=document.getElementById("loginEmail").value.trim().toLowerCase(), pass=document.getElementById("loginPass").value, db=loadLocalDB();
+  if (useFirebase && fbAuth) { try{ await fbAuth.signInWithEmailAndPassword(email,pass); }catch(err){ return toast(err.message,true); } }
+  else if (!db.users[email] || db.users[email].passHash !== await sha256(pass)) return toast("Credenciales inválidas", true);
+  loginSuccess(email);
+}
+
+async function handleRecover(e) {
+  e.preventDefault();
+  const val=document.getElementById("recInput").value.trim().toLowerCase();
+  if (useFirebase && fbAuth && val.includes("@")) {
+    try{ await fbAuth.sendPasswordResetEmail(val); return toast("Correo de restablecimiento enviado"); }catch(err){ return toast(err.message,true); }
+  }
+  const db=loadLocalDB(), code=String(Math.floor(100000+Math.random()*900000));
+  db.recoveryCodes[val]={code, exp:Date.now()+600000}; saveLocalDB(db);
+  document.getElementById("recCodeBox").textContent=`Código de respaldo generado para ${val}: ${code} (10 min)`;
+  toast("Código de recuperación generado");
+}
+
+function loginSuccess(email){ currentUser=email; sessionStorage.setItem(SESSION_KEY,email); document.getElementById("authScreen").classList.add("hidden"); document.getElementById("appScreen").classList.remove("hidden"); document.getElementById("bottomNav").classList.remove("hidden"); document.getElementById("navAdminBtn").classList.toggle("hidden",email!==ADMIN_EMAIL); renderAll(); }
+function handleLogout(){ if(useFirebase&&fbAuth) fbAuth.signOut().catch(()=>{}); sessionStorage.removeItem(SESSION_KEY); location.reload(); }
+function switchTab(tab,btn){ document.querySelectorAll("#appScreen > section").forEach(s=>s.classList.add("hidden")); document.getElementById("tab-"+tab).classList.remove("hidden"); document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.remove("active")); if(btn) btn.classList.add("active"); renderAll(); }
+
+async function mintCoins(ownerEmail, code, qty, reason) {
+  const db=loadLocalDB(); qty=parseInt(qty,10);
+  if (!Number.isInteger(qty) || qty<=0) throw new Error("Cantidad inválida");
+  if (db.minted[code]+qty > MAX_SUPPLY) throw new Error("Stock de 21M agotado");
+  for (let i=0;i<qty;i++){
+    db.minted[code]+=1;
+    const serial=`${code}-${String(db.minted[code]).padStart(8,"0")}`;
+    const hash=await sha256(`${code}|${serial}|${Date.now()}|${i}|${ownerEmail}|STARLEDGER_GENESIS_2026`);
+    db.coins[hash]={hash,code,serial,owner:ownerEmail,createdAt:Date.now(),history:[{owner:ownerEmail,tx:reason,ts:Date.now()}]};
+  }
+  db.txs.unshift({id:"SLTX-"+Date.now()+"-"+Math.random().toString(36).slice(2,6),type:"EMISION",from:ADMIN_EMAIL,to:ownerEmail,code,qty,note:reason,ts:Date.now()});
+  saveLocalDB(db);
+}
+
+function moveCoinsAtomic(fromEmail, toEmail, code, qty, type, note) {
+  const db=loadLocalDB(); qty=parseInt(qty,10);
+  if (!Number.isInteger(qty) || qty<=0) throw new Error("Cantidad inválida");
+  const lockKey = `${fromEmail}:${code}`;
+  if (db.locks[lockKey] && db.locks[lockKey] > Date.now()) throw new Error("Operación en curso, reintenta");
+  db.locks[lockKey] = Date.now() + 2500;
+  try {
+    const owned=Object.values(db.coins).filter(c=>c.owner===fromEmail && c.code===code);
+    if (owned.length<qty) throw new Error("Saldo insuficiente");
+    const txId="SLTX-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
+    for (let i=0;i<qty;i++){
+      const coin=db.coins[owned[i].hash];
+      coin.owner=toEmail;
+      coin.history=coin.history||[];
+      coin.history.push({owner:toEmail,tx:txId,ts:Date.now()});
+    }
+    db.txs.unshift({id:txId,type,from:fromEmail,to:toEmail,code,qty,note,ts:Date.now()});
+    saveLocalDB(db);
+  } finally {
+    delete db.locks[lockKey];
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  }
+}
+
+function getCoinSVG(code, serial="", valueBs=0){
+  const m=COIN_META[code];
+  return `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="${m.color}" stroke="#0b0f19" stroke-width="3"/><circle cx="60" cy="60" r="45" fill="#0d1322" stroke="${m.glow}" stroke-width="2"/><path d="M68 30 A28 28 0 1 0 68 88 A21 21 0 1 1 68 30 Z" fill="${m.color}"/><polygon points="69,46 73,55 83,55 75,61 78,70 69,65 60,70 63,61 55,55 65,55" fill="${m.glow}"/><text x="60" y="99" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff">${code} · ${valueBs} Bs</text>${serial?`<text x="60" y="21" text-anchor="middle" font-size="6.5" fill="${m.glow}">${escapeHtml(serial)}</text>`:""}</svg>`;
+}
+function getUserCoins(db,email){ const map={BRZ:[],PLT:[],ORO:[],DMD:[],PTM:[]}; Object.values(db.coins).forEach(c=>{if(c.owner===email&&map[c.code])map[c.code].push(c);}); return map; }
+
+function updateOcrExpected(){
+  const db=loadLocalDB(), code=document.getElementById("ocrCoin").value, qty=parseInt(document.getElementById("ocrQty").value,10)||0;
+  document.getElementById("ocrExpected").textContent=`Valor estimado en Bs: ${(qty*(db.rates[code]||0)).toFixed(2)} Bs`;
+}
+
+function renderAll(){
+  if (!currentUser) return;
+  const db=loadLocalDB(), u=db.users[currentUser]||{nombre:"Admin",apellido:"StarLedger",email:currentUser,phone:"-",biometrics:{mode:"admin"},liveness:{mode:"admin"}};
+  const myCoins=getUserCoins(db,currentUser);
+  document.getElementById("userGreeting").textContent=`${u.nombre} ${u.apellido}${u.alias?` (@${u.alias})`:""}`;
+  let total=0;
+  document.getElementById("coinsGrid").innerHTML=Object.keys(COIN_META).map(code=>{
+    const qty=myCoins[code].length, rate=db.rates[code]; total+=qty*rate;
+    return `<div class="coin-card" onclick="openCoinModal('${code}')">${getCoinSVG(code,"",rate)}<div><strong>${COIN_META[code].name}</strong></div><div class="qty">${qty}</div><div style="font-size:0.72rem;color:var(--muted);">${rate} Bs</div></div>`;
+  }).join("");
+  document.getElementById("totalBs").textContent=total.toFixed(2)+" Bs";
+  updateOcrExpected();
+
+  document.getElementById("txHistory").innerHTML=db.txs.filter(t=>t.from===currentUser||t.to===currentUser).slice(0,15).map(t=>`<div class="list-item"><div><strong>${escapeHtml(t.type)}</strong> · ${t.qty} ${t.code}<br/><span style="font-size:0.74rem;color:var(--muted);">${escapeHtml(t.note||"")}</span></div><span class="badge ${t.to===currentUser?"b-ok":"b-err"}">${t.to===currentUser?"+":"-"}${t.qty}</span></div>`).join("")||"<p style='color:var(--muted);font-size:0.82rem;'>Sin movimientos.</p>";
+  document.getElementById("myOcrList").innerHTML=db.ocr.filter(o=>o.user===currentUser).map(o=>`<div class="list-item"><div style="display:flex;align-items:center;gap:8px;">${o.thumb?`<img class="thumb" src="${o.thumb}" alt="comprobante"/>`:""}<div>Ref ${escapeHtml(o.ref)} · ${o.amount} Bs (esp. ${o.expectedAmount} Bs)</div></div><span class="badge b-wait">${escapeHtml(o.status)}</span></div>`).join("")||"<p style='color:var(--muted);font-size:0.82rem;'>Sin comprobantes.</p>";
+  document.getElementById("profileDetails").innerHTML=`<div><strong>Nombre:</strong> ${escapeHtml(u.nombre)} ${escapeHtml(u.apellido)}</div><div><strong>Correo:</strong> ${escapeHtml(u.email)}</div><div><strong>Teléfono:</strong> ${escapeHtml(u.phone)}</div><div><strong>Señal de vida:</strong> ${escapeHtml(u.liveness?.mode||"N/A")}</div><div><strong>Huella:</strong> ${escapeHtml(u.biometrics?.mode||"N/A")}</div>`;
+
+  if (currentUser===ADMIN_EMAIL){
+    document.getElementById("treasuryStats").innerHTML=Object.keys(COIN_META).map(c=>`<div class="list-item"><strong>${COIN_META[c].name}</strong><span>${(MAX_SUPPLY-db.minted[c]).toLocaleString()} disp.</span></div>`).join("");
+    document.getElementById("ratesEditor").innerHTML=Object.keys(COIN_META).map(c=>`<label>${COIN_META[c].name}</label><input type="number" step="0.01" id="rate_${c}" value="${db.rates[c]}"/>`).join("");
+    document.getElementById("adminOcrQueue").innerHTML=db.ocr.filter(o=>o.status==="pendiente").map(o=>`<div class="list-item"><div style="display:flex;align-items:center;gap:8px;">${o.thumb?`<img class="thumb" src="${o.thumb}" alt="comprobante"/>`:""}<div>${escapeHtml(o.user)} · Ref ${escapeHtml(o.ref)} · ${o.amount} Bs / esp. ${o.expectedAmount} Bs · ${o.qty} ${o.code}</div></div><div style="display:flex;gap:6px;"><button class="btn btn-green btn-sm" onclick="adminDecideOcr('${o.id}',true)">Aprobar</button><button class="btn btn-red btn-sm" onclick="adminDecideOcr('${o.id}',false)">Rechazar</button></div></div>`).join("")||"<p style='color:var(--muted);font-size:0.82rem;'>Vacío.</p>";
+  }
+}
+
+function openCoinModal(code){
+  const db=loadLocalDB(), units=getUserCoins(db,currentUser)[code];
+  document.getElementById("modalCoinTitle").textContent=`${COIN_META[code].name} (${units.length})`;
+  document.getElementById("modalCoinSvg").innerHTML=`<div style="width:120px;margin:0 auto;">${getCoinSVG(code,units[0]?.serial||"",db.rates[code])}</div>`;
+  document.getElementById("modalCoinUnits").innerHTML=units.slice(0,50).map(u=>`<div class="list-item" style="display:block;"><strong>${escapeHtml(u.serial)}</strong> · <span style="font-size:0.72rem;color:var(--muted);">Saltos: ${(u.history||[]).length}</span><div class="hash-text">${escapeHtml(u.hash)}</div></div>`).join("")||"<p style='color:var(--muted);text-align:center;'>Sin unidades.</p>";
+  document.getElementById("coinModal").classList.remove("hidden");
+}
+function closeCoinModal(){ document.getElementById("coinModal").classList.add("hidden"); }
+
+function findUserEmail(db,q){ q=q.trim().toLowerCase(); if(db.users[q])return q; for(const[e,u]of Object.entries(db.users)) if(u.phone===q||(u.alias&&u.alias.toLowerCase()===q))return e; return q.includes("@")?q:null; }
+
+async function handleTransfer(e){
+  e.preventDefault();
+  const db=loadLocalDB(), sender=db.users[currentUser];
+  const toEmail=findUserEmail(db,document.getElementById("p2pTo").value);
+  if(!toEmail||toEmail===currentUser) return toast("Destinatario inválido",true);
+  const code=document.getElementById("p2pCoin").value, qty=parseInt(document.getElementById("p2pQty").value,10);
+  const note=document.getElementById("p2pNote").value.trim();
+  const amountBs=qty*(db.rates[code]||0);
+  try {
+    const bioProof=await BioSecurity.verifyForP2P(sender?.biometrics||{mode:"admin",credentialId:"ADMIN"},`Enviar ${qty} ${code} (${amountBs.toFixed(2)} Bs) a ${toEmail}`);
+    if (amountBs >= HIGH_VALUE_LIVENESS_BS && currentUser !== ADMIN_EMAIL) {
+      const live=await BioSecurity.captureLiveness(document.getElementById("livenessVideo"),document.getElementById("livenessCanvas"),true);
+      if (!live.verified) throw new Error("Señal de vida requerida para monto alto.");
+    }
+    moveCoinsAtomic(currentUser,toEmail,code,qty,"P2P",`${note} [Bio:${bioProof.mode}]`.trim());
+    toast(`Enviadas ${qty} ${code}`); renderAll();
+  } catch (err) { toast(err.message,true); }
+}
+
+function handleSwap(){
+  const from=document.getElementById("swapFrom").value, to=document.getElementById("swapTo").value, qty=parseInt(document.getElementById("swapQty").value,10);
+  if(from===to) return toast("Selecciona minerales distintos",true);
+  const db=loadLocalDB(), totalBs=qty*(db.rates[from]||0), recv=Math.floor(totalBs/(db.rates[to]||1));
+  if(recv<=0) return toast("Monto insuficiente para recibir 1 unidad",true);
+  try {
+    moveCoinsAtomic(currentUser,ADMIN_EMAIL,from,qty,"SWAP_OUT",`Swap a ${to}`);
+    moveCoinsAtomic(ADMIN_EMAIL,currentUser,to,recv,"SWAP_IN",`Swap desde ${from}`);
+    toast(`Swap: ${qty} ${from} → ${recv} ${to}`); renderAll();
+  } catch (err) { toast(err.message,true); }
+}
+
+function saveRates(){
+  try {
+    const db=loadLocalDB();
+    Object.keys(COIN_META).forEach(c=>{const v=parseFloat(document.getElementById("rate_"+c).value);if(Number.isFinite(v)&&v>0)db.rates[c]=v;});
+    saveLocalDB(db); toast("Tasas guardadas"); renderAll();
+  } catch (e) { toast(e.message,true); }
+}
+async function adminMint(e){ e.preventDefault(); try{ await mintCoins(document.getElementById("mintTo").value.trim().toLowerCase(),document.getElementById("mintCoin").value,document.getElementById("mintQty").value,"Emisión Admin StarLedger"); toast("Emitidas"); renderAll(); }catch(err){ toast(err.message,true); } }
+async function adminDecideOcr(id,ok){
+  const db=loadLocalDB(), r=db.ocr.find(x=>x.id===id); if(!r)return;
+  r.status=ok?"aprobado":"rechazado"; saveLocalDB(db);
+  if(ok) await mintCoins(r.user,r.code,r.qty,`OCR Ref ${r.ref}`);
+  toast(ok?"Aprobado":"Rechazado"); renderAll();
+}
+
+async function runOCR(e){
+  const f=e.target.files[0]; if(!f)return;
+  const c=document.getElementById("ocrCanvasPreview"), ctx=c.getContext("2d"), img=new Image();
+  img.onload=async()=>{
+    c.width=img.width; c.height=img.height; ctx.drawImage(img,0,0);
+    const d=ctx.getImageData(0,0,c.width,c.height);
+    for(let i=0;i<d.data.length;i+=4){const v=(0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2])>140?255:0;d.data[i]=d.data[i+1]=d.data[i+2]=v;}
+    ctx.putImageData(d,0,0); c.classList.remove("hidden");
+    lastOcrThumb=c.toDataURL("image/jpeg",0.35);
+    try{const{data:{text}}=await Tesseract.recognize(c,"spa");const m=text.match(/\b([0-9]{6,10})\b/);if(m)document.getElementById("ocrRef").value=m[1];document.getElementById("ocrStatus").textContent="OCR listo.";}
+    catch(_){document.getElementById("ocrStatus").textContent="Ingresa referencia manual.";}
+  };
+  img.src=URL.createObjectURL(f);
+}
+function submitOcrRequest(e){
+  e.preventDefault(); const db=loadLocalDB(), ref=document.getElementById("ocrRef").value.trim();
+  if(db.usedRefs[ref]) return toast("Referencia ya utilizada",true);
+  const code=document.getElementById("ocrCoin").value, qty=parseInt(document.getElementById("ocrQty").value,10);
+  const amount=parseFloat(document.getElementById("ocrAmount").value), expectedAmount=qty*(db.rates[code]||0);
+  db.ocr.unshift({id:"SLOCR-"+Date.now(),user:currentUser,code,qty,ref,amount,expectedAmount,thumb:lastOcrThumb,status:"pendiente",ts:Date.now()});
+  db.usedRefs[ref]=true; saveLocalDB(db); lastOcrThumb="";
+  toast(amount!==expectedAmount?"Enviado (alerta: monto difiere del estimado)":"Enviado a verificación");
+  renderAll();
+}
+
+const StarLedgerPay = {
+  demoBet(game,code,qty){ try{ moveCoinsAtomic(currentUser,ADMIN_EMAIL,code,qty,"APUESTA",game); toast(`Entrada pagada en ${game}`); renderAll(); }catch(e){ toast(e.message,true); } },
+  async demoWin(game,code,qty){ try{ await mintCoins(currentUser,code,qty,`Premio ${game}`); toast(`Premio ${game}`); renderAll(); }catch(e){ toast(e.message,true); } }
+};
+window.StarLedgerPay = StarLedgerPay;
+window.StarPay = StarLedgerPay; // Alias de compatibilidad
+
+const savedSession=sessionStorage.getItem(SESSION_KEY);
+if(savedSession) loginSuccess(savedSession);
+</script>
+</body>
+</html>
